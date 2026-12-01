@@ -391,6 +391,9 @@ function openEditor(recipe = null) {
 	$('#editorTitle').textContent = recipe ? 'Edit recipe' : 'Add a recipe';
 	$('#formMessage').textContent = '';
 	$('#deleteRecipe').hidden = !recipe;
+	$('#urlImport').hidden = Boolean(recipe);
+	$('#recipeUrl').value = '';
+	$('#importMessage').textContent = '';
 	$('#formFields').innerHTML = fields.map((key) => {
 		if (key === 'nutrition') {
 			return `<div class="field wide">
@@ -524,6 +527,42 @@ $('#query').oninput = () => {
 	clearTimeout(searchTimer);
 	searchTimer = setTimeout(() => loadRecipes().catch(showLoadError), 250);
 };
+
+$('#importRecipe').onclick = async () => {
+	const button = $('#importRecipe');
+	const message = $('#importMessage');
+	const url = $('#recipeUrl').value.trim();
+	if (!url) {
+		message.textContent = 'Enter a recipe page URL first.';
+		return;
+	}
+
+	button.disabled = true;
+	message.textContent = 'Reading the recipe page…';
+	try {
+		const response = await fetch('./api/recipes/import', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ url }),
+		});
+		const data = await response.json().catch(() => ({}));
+		if (!response.ok) throw Error(data.error || 'Could not import this recipe.');
+
+		for (const key of fields) {
+			const input = $('#recipeForm').elements.namedItem(key);
+			if (!input) continue;
+			input.value = key === 'nutrition'
+				? nutritionText(data.recipe.nutrition)
+				: data.recipe[key] || '';
+		}
+		message.textContent = 'Fields filled. Review the details, then save the recipe.';
+	} catch (error) {
+		message.textContent = error.message;
+	} finally {
+		button.disabled = false;
+	}
+};
+
 $('#newRecipe').onclick = () => openEditor();
 $('#copyLink').onclick = copyShareLink;
 $('#shareClose').onclick = () => $('#sharePanel').hidden = true;

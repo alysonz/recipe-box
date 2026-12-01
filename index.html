@@ -80,6 +80,14 @@
 					</button>
 				</div>
 				<form class="modal-body" id="recipeForm">
+					<div class="url-import" id="urlImport">
+						<label for="recipeUrl">Fill from a recipe link</label>
+						<div class="url-import-controls">
+							<input id="recipeUrl" type="url" placeholder="https://example.com/recipe" autocomplete="url">
+							<button type="button" class="share" id="importRecipe">Fill fields</button>
+						</div>
+						<p id="importMessage" role="status"></p>
+					</div>
 					<div class="form-grid" id="formFields">
 					</div>
 					<div class="form-footer">

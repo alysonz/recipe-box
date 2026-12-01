@@ -15,6 +15,12 @@ A recipe collection backed by Cloudflare Pages Functions and D1. The front end k
 
 Cloudflare Access provides site authentication; the app does not use a separate recipe edit password. Protect the API paths with the same Access application as the site. To use a local database, run `npx wrangler d1 migrations apply recipe-box --local`, import locally with `node scripts/import-recipes.mjs recipe-box --local`, then run `npx wrangler pages dev .`.
 
+## Import from a recipe URL
+
+In **Add a recipe**, paste a public recipe page URL and choose **Fill fields**. The Pages Function fetches the page, asks Workers AI to extract the recipe, and fills the form for review. It does not save the recipe until **Save recipe** is selected. Some pages block automated fetching or omit recipe details, so extraction may not work for every site.
+
+Enable the feature in Cloudflare: open the Pages project, go to **Settings → Bindings → Add → Workers AI**, and set the binding name to `AI`. Redeploy for the binding to take effect. Workers AI usage can incur charges, including when called during local development. For local Pages development, run `npx wrangler pages dev . --ai=AI`.
+
 ## Data model
 
-Recipe details have individual D1 columns, with all nutrition values grouped as one JSON `nutrition` column. The edit form keeps the nutrition values individually editable inside one section. D1 has a separate UUID key for stable share links; the original recipe `id` stays an editable recipe field. The initial import derives stable database keys from the original IDs. Indexes cover the original ID, name, source, and tags. The single initial migration uses `CREATE TABLE` and creates these indexes; it has no schema upgrade steps.
+Recipe details have individual D1 columns, with all nutrition values grouped as one JSON `nutrition` column and edited in one multiline field. D1 has a separate UUID key for stable share links; the original recipe `id` is retained as internal legacy metadata and is not editable in the app. The initial import derives stable database keys from the original IDs. Indexes cover the original ID, name, source, and tags. The single initial migration uses `CREATE TABLE` and creates these indexes; it has no schema upgrade steps.
