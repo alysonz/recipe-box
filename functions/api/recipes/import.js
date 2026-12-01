@@ -1,4 +1,5 @@
 import { NUTRITION_FIELDS, normalizeRecipe } from "../../_shared/recipe-schema.js";
+import { canEdit, getBoxAccess, requireIdentity } from "../../_shared/auth.js";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_REQUEST_BYTES = 8 * 1024;
@@ -182,20 +183,38 @@ function recipeSchema() {
 }
 
 function parseModelRecipe(result) {
-  const output = typeof result?.response === "string" ? result.response : "";
+  const response = result?.response;
+  if (response && typeof response === "object" && !Array.isArray(response)) return response;
+  if (typeof response !== "string") {
+    throw new Error("The recipe details couldn’t be formatted. Try another recipe page.");
+  }
+
+  const output = response;
+  const unwrap = value => value?.response && typeof value.response === "object" && !Array.isArray(value.response)
+    ? value.response
+    : value;
   try {
-    return JSON.parse(output);
+    return unwrap(JSON.parse(output));
   } catch {
     const start = output.indexOf("{");
     const end = output.lastIndexOf("}");
     if (start >= 0 && end > start) {
-      try { return JSON.parse(output.slice(start, end + 1)); } catch { /* Return the common error below. */ }
+      try { return unwrap(JSON.parse(output.slice(start, end + 1))); } catch { /* Return the common error below. */ }
     }
     throw new Error("The recipe details couldn’t be formatted. Try another recipe page.");
   }
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  if (!env.DB) return json({ error: "Database binding DB is missing." }, 503);
+  const auth = await requireIdentity(context);
+  if (auth.response) return auth.response;
+  const boxKey = new URL(request.url).searchParams.get("box");
+  if (!boxKey) return json({ error: "Choose a recipe box." }, 400);
+  const access = await getBoxAccess(env.DB, boxKey, auth.identity.email);
+  if (!access) return json({ error: "Recipe box not found." }, 404);
+  if (!canEdit(access)) return json({ error: "This recipe box is read-only for you." }, 403);
   if (!env.AI) return json({ error: "Recipe import isn’t configured yet. Add the Workers AI binding named AI to this Pages project." }, 503);
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > MAX_REQUEST_BYTES) return json({ error: "The request is too large." }, 413);
