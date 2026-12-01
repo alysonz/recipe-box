@@ -357,8 +357,20 @@ function detail(recipe) {
 	$('#modalBody').innerHTML = (meta ? `<div class="detail-meta">${$safe(meta)}</div>` : '')
 		+ sections.map(([title, value]) => `<section class="detail-section"><h3>${$safe(title)}</h3><p>${$safe(value)}</p></section>`).join('')
 		+ sourceHtml + tagsHtml + nutritionHtml;
+	$('#printRecipe').onclick = () => window.print();
 	$('#modalShare').onclick = () => shareRecipe(recipe);
 	$('#editFromDetail').onclick = () => openEditor(recipe);
+	$('#deleteFromDetail').onclick = async () => {
+		const button = $('#deleteFromDetail');
+		button.disabled = true;
+		try {
+			const removed = await removeRecipe(recipe.key);
+			if (!removed) button.disabled = false;
+		} catch (error) {
+			button.disabled = false;
+			alert(error.message);
+		}
+	};
 	$('#overlay').classList.add('open');
 }
 
@@ -467,18 +479,32 @@ $('#recipeForm').onsubmit = async (event) => {
 	}
 };
 
+
+async function removeRecipe(key) {
+	if (!key || !confirm('Delete this recipe permanently?')) return false;
+	await apiWrite(`./api/recipes/${encodeURIComponent(key)}`, 'DELETE');
+	recipeCache.delete(key);
+	recipes = recipes.filter((recipe) => (recipe.recipe_key || recipe.key) !== key);
+	totalRecipes = Math.max(0, totalRecipes - 1);
+	page = 1;
+	currentRecipe = null;
+	if (new URLSearchParams(location.search).has('recipe')) {
+		const url = new URL(location.href);
+		url.searchParams.delete('recipe');
+		history.replaceState({}, '', url);
+	}
+	loadRecipes().catch(showLoadError);
+	closeEditor();
+	close();
+	return true;
+}
+
 $('#deleteRecipe').onclick = async () => {
-	if (!editingKey || !confirm('Delete this recipe permanently?')) return;
+	if (!editingKey) return;
 	$('#formMessage').textContent = 'Deleting…';
 	try {
-		await apiWrite(`./api/recipes/${encodeURIComponent(editingKey)}`, 'DELETE');
-		recipeCache.delete(editingKey);
-		recipes = recipes.filter((recipe) => (recipe.recipe_key || recipe.key) !== editingKey);
-		totalRecipes = Math.max(0, totalRecipes - 1);
-		page = 1;
-		loadRecipes().catch(showLoadError);
-		closeEditor();
-		close();
+		const removed = await removeRecipe(editingKey);
+		if (!removed) $('#formMessage').textContent = '';
 	} catch (error) {
 		$('#formMessage').textContent = error.message;
 	}

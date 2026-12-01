@@ -190,6 +190,10 @@ button {
 .share:hover {
 	background:#edf3f9
 }
+.delete-action {
+	color:#914848;
+	border-color:#d9bebe
+}
 .pager {
 	display:flex;
 	justify-content:space-between;
@@ -528,5 +532,50 @@ button {
 	.page {
 		padding-left:12px;
 		padding-right:12px
+	}
+}
+
+@media print {
+	body > * {
+		display:none !important;
+	}
+
+	body > #overlay {
+		display:block !important;
+		position:static;
+		padding:0;
+		background:#fff;
+	}
+
+	#overlay .modal {
+		width:auto;
+		max-height:none;
+		overflow:visible;
+		border:0;
+		box-shadow:none;
+	}
+
+	#overlay .modal-head {
+		position:static;
+		padding:0 0 14px;
+		border-bottom:1px solid #ccc;
+	}
+
+	#overlay .modal-head > span {
+		display:none;
+	}
+
+	#overlay .modal-body {
+		padding:18px 0;
+	}
+
+	.detail-section,
+	.nutrition {
+		break-inside:avoid;
+	}
+
+	.detail-section p,
+	.nutrition dd {
+		color:#111;
 	}
 }
