@@ -19,7 +19,7 @@ Cloudflare Access provides site authentication; the app does not use a separate 
 
 In **Add a recipe**, paste a public recipe page URL and choose **Fill fields**. The Pages Function fetches the page, asks Workers AI to extract the recipe, and fills the form for review. It does not save the recipe until **Save recipe** is selected. Some pages block automated fetching or omit recipe details, so extraction may not work for every site.
 
-Enable the feature in Cloudflare: open the Pages project, go to **Settings → Bindings → Add → Workers AI**, and set the binding name to `AI`. Redeploy for the binding to take effect. Workers AI usage can incur charges, including when called during local development. For local Pages development, run `npx wrangler pages dev . --ai=AI`.
+The Workers AI binding is declared in `wrangler.toml` as `AI`. Commit and deploy that configuration for it to take effect. Workers AI usage can incur charges, including when called during local development. For local Pages development, run `npx wrangler pages dev .`.
 
 ## Data model
 
