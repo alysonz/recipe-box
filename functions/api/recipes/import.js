@@ -1,5 +1,4 @@
 import { NUTRITION_FIELDS, normalizeRecipe } from "../../_shared/recipe-schema.js";
-import { canEdit, getBoxAccess, requireIdentity } from "../../_shared/auth.js";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_REQUEST_BYTES = 8 * 1024;
@@ -243,13 +242,6 @@ function parseModelRecipe(result) {
 export async function onRequestPost(context) {
   const { request, env } = context;
   if (!env.DB) return json({ error: "Database binding DB is missing." }, 503);
-  const auth = await requireIdentity(context);
-  if (auth.response) return auth.response;
-  const boxKey = new URL(request.url).searchParams.get("box");
-  if (!boxKey) return json({ error: "Choose a recipe box." }, 400);
-  const access = await getBoxAccess(env.DB, boxKey, auth.identity.email);
-  if (!access) return json({ error: "Recipe box not found." }, 404);
-  if (!canEdit(access)) return json({ error: "This recipe box is read-only for you." }, 403);
   if (!env.AI) return json({ error: "Recipe import isn’t configured yet. Add the Workers AI binding named AI to this Pages project." }, 503);
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > MAX_REQUEST_BYTES) return json({ error: "The request is too large." }, 413);
