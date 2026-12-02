@@ -48,17 +48,37 @@ function validateRecipeUrl(value) {
 async function fetchRecipePage(initialUrl) {
   let url = initialUrl;
   for (let redirect = 0; redirect <= 4; redirect++) {
-    const response = await fetch(url, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(12_000),
-      headers: {
-        accept: "text/html,application/xhtml+xml;q=0.9",
-        "user-agent": "RecipeBox/1.0 recipe importer",
-      },
-    });
+    let response;
+    try {
+      response = await fetch(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(12_000),
+        headers: {
+          accept: "text/html,application/xhtml+xml;q=0.9",
+          "user-agent": "RecipeBox/1.0 recipe importer",
+        },
+      });
+    } catch (error) {
+      console.error("Recipe importer fetch failed", {
+        host: url.hostname,
+        redirect,
+        errorType: error?.name || "Error",
+      });
+      throw error;
+    }
 
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get("location");
+      let destinationHost = "unknown";
+      if (location) {
+        try { destinationHost = new URL(location, url).hostname; } catch { /* Validation below reports invalid redirects. */ }
+      }
+      console.info("Recipe importer redirect", {
+        host: url.hostname,
+        destinationHost,
+        status: response.status,
+        redirect,
+      });
       await response.body?.cancel();
       if (!location || redirect === 4) throw new Error("This page redirected too many times.");
       url = validateRecipeUrl(new URL(location, url).href);
@@ -66,6 +86,15 @@ async function fetchRecipePage(initialUrl) {
     }
 
     if (!response.ok) {
+      console.warn("Recipe importer upstream rejected fetch", {
+        host: url.hostname,
+        status: response.status,
+        server: response.headers.get("server"),
+        cfMitigated: response.headers.get("cf-mitigated"),
+        cfRay: response.headers.get("cf-ray"),
+        contentType: response.headers.get("content-type"),
+        redirect,
+      });
       await response.body?.cancel();
       throw new Error(`The recipe page returned HTTP ${response.status}.`);
     }
@@ -76,6 +105,12 @@ async function fetchRecipePage(initialUrl) {
       throw new Error("That URL didn’t return a web page. Try the recipe’s page URL.");
     }
 
+    console.info("Recipe importer fetch succeeded", {
+      host: url.hostname,
+      status: response.status,
+      contentType,
+      redirect,
+    });
     return { response, finalUrl: url };
   }
   throw new Error("Could not open that recipe page.");
